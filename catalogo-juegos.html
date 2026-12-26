@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Catálogo de juegos</title>
+<meta name="claude:search" content="CHIMIOMSWEB: catálogo en español de juegos para descargar por enlaces de MediaFire, con buscador y panel de subida para el dueño. Tema oscuro, minimalista, con botones rojos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:#0e0e11;color:#f2f2f4;font:15px/1.6 Sora,system-ui,sans-serif}
+header,main{max-width:960px;margin:auto;padding:16px}
+header{display:flex;gap:10px;align-items:center}
+h1{font-size:1.25rem;margin:0;flex:1}
+button,.btn{font:inherit;font-weight:700;background:#d6233a;color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+.sec{background:#26262d}
+:focus-visible{outline:3px solid #ff8593;outline-offset:2px}
+input,textarea{font:inherit;width:100%;background:#1a1a20;color:inherit;border:1px solid #34343d;border-radius:8px;padding:10px}
+#buscar{display:flex;gap:8px;margin-bottom:20px}
+#lista{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+article{background:#17171c;border-radius:12px;overflow:hidden}
+article img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+article div{padding:14px}h2{font-size:1.05rem;margin:0}
+article p{white-space:pre-line;color:#b9b9c2;overflow-wrap:anywhere}
+article .btn,article button{margin:4px 6px 0 0}
+dialog{background:#17171c;color:inherit;border:1px solid #34343d;border-radius:14px;width:min(440px,92vw);max-height:90%}
+dialog::backdrop{background:#000b}
+label{display:block;margin-bottom:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1>CHIMIOMSWEB</h1>
+<button id="subir" hidden>Subir juego</button>
+<button id="ajustes" class="sec" aria-label="Ajustes">⚙️</button>
+</header>
+<main>
+<form id="buscar"><input id="q" type="search" placeholder="Buscar un juego" aria-label="Buscar un juego"><button aria-label="Buscar">🔍</button></form>
+<p id="estado" role="status">Cargando juegos…</p>
+<div id="lista"></div>
+</main>
+<footer style="text-align:center;padding:32px 16px"><a class="btn" href="https://youtube.com/@chimioms?si=DXgAwXKrD11ILyP7" target="_blank" rel="noopener">Ver mi canal</a></footer>
+<dialog id="dclave"><form id="fclave">
+<label>Contraseña de administrador<input id="clave" type="password" required></label>
+<p id="eclave" role="alert"></p>
+<button>Entrar</button> <button type="button" class="sec" data-x>Cancelar</button>
+</form></dialog>
+<dialog id="djuego"><form id="fjuego">
+<label>Nombre<input id="nombre" required maxlength="100"></label>
+<label>Enlaces de MediaFire (uno por línea)<textarea id="links" rows="3" required></textarea></label>
+<label>Peso del juego<input id="peso" required placeholder="Ej.: 1.5 GB"></label>
+<label>Imagen de la galería<input id="img" type="file" accept="image/*" required></label>
+<label>Descripción<textarea id="desc" rows="4" required maxlength="2000"></textarea></label>
+<p id="ejuego" role="alert"></p>
+<button id="guardar">Publicar juego</button> <button type="button" class="sec" data-x>Cancelar</button>
+</form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const CLAVE='Rubi-7294-Noche';
+let db,assets,juegos=[],admin=false;
+const esLink=u=>{try{const x=new URL(u);return x.protocol==='https:'&&(x.hostname==='mediafire.com'||x.hostname.endsWith('.mediafire.com'))}catch(e){return false}};
+function el(tag,txt,padre){const e=document.createElement(tag);if(txt)e.textContent=txt;padre.append(e);return e}
+function pintar(){
+  const q=$('q').value.trim().toLowerCase();
+  const ver=juegos.filter(j=>String(j.nombre).toLowerCase().includes(q)).sort((a,b)=>b.fecha-a.fecha);
+  $('lista').textContent='';
+  $('estado').textContent=ver.length?'':q?'No hay juegos con ese nombre.':'Todavía no hay juegos.';
+  ver.forEach(j=>{
+    const a=el('article','',$('lista'));
+    const i=el('img','',a);i.src='/_blob/'+encodeURIComponent(j.img);i.alt=j.nombre;
+    const d=el('div','',a);el('h2',j.nombre,d);el('small','Peso: '+j.peso,d);el('p',j.desc,d);
+    const ls=(j.links||[]).filter(esLink);
+    ls.forEach((u,n)=>{const l=el('a',ls.length>1?'Descargar parte '+(n+1):'Descargar',d);l.className='btn';l.href=u;l.target='_blank';l.rel='noopener'});
+    if(admin){const b=el('button','Borrar',d);b.className='sec';b.onclick=async()=>{
+      if(b.textContent==='Borrar'){b.textContent='Confirmar borrado';return}
+      try{await db.doc('juegos/'+j.id).delete()}catch(e){$('estado').textContent='No se pudo borrar. Solo el dueño puede hacerlo.'}
+    }}
+  });
+}
+$('q').oninput=pintar;
+$('buscar').onsubmit=e=>{e.preventDefault();pintar()};
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('ajustes').onclick=()=>{
+  if(admin){admin=false;$('subir').hidden=true;pintar();$('estado').textContent='Saliste del modo administrador.';return}
+  $('fclave').reset();$('eclave').textContent='';$('dclave').showModal();
+};
+$('fclave').onsubmit=e=>{
+  e.preventDefault();
+  if($('clave').value!==CLAVE){$('eclave').textContent='Contraseña incorrecta.';return}
+  if(!db||!assets){$('eclave').textContent='Para subir juegos, entra con tu cuenta de dueño.';return}
+  admin=true;$('subir').hidden=false;$('dclave').close();pintar();
+};
+$('subir').onclick=()=>{$('ejuego').textContent='';$('djuego').showModal()};
+$('fjuego').onsubmit=async e=>{
+  e.preventDefault();
+  const links=$('links').value.split(/\s+/).filter(Boolean);
+  if(!links.length||!links.every(esLink)){$('ejuego').textContent='Cada enlace debe empezar con https:// y ser de mediafire.com.';return}
+  $('guardar').disabled=true;$('ejuego').textContent='Subiendo…';
+  try{
+    const img=await assets.upload($('img').files[0]);
+    await db.doc('juegos/'+Date.now()).set({nombre:$('nombre').value.trim(),links,peso:$('peso').value.trim(),desc:$('desc').value.trim(),img:img.id,fecha:Date.now()});
+    $('fjuego').reset();$('djuego').close();
+  }catch(err){$('ejuego').textContent='No se pudo publicar. Revisa que la imagen sea JPG o PNG y que entraste con tu cuenta.'}
+  $('guardar').disabled=false;
+};
+(async()=>{
+  db=window.claude?await claude.use('db'):null;
+  if(!db){$('estado').textContent='Inicia sesión en Claude para ver el catálogo.';return}
+  db.collection('juegos').onSnapshot(s=>{juegos=s.docs.map(d=>({...d.data(),id:d.id}));pintar()},()=>{$('estado').textContent='No se pudo cargar el catálogo. Recarga la página.'});
+  assets=await claude.use('assets');
+})();
+</script>
+</body>
+</html>
